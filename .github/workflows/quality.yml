@@ -10,14 +10,4 @@ permissions:
 
 jobs:
   quality:
-    uses: yii2-framework/actions/.github/workflows/quality.yml@e3e99bd1c54fb350911bf446690e6146acf7660d # v2.0.6
-    permissions:
-      contents: read
-    with:
-      codespell-config: .github/linters/.codespellrc
-      editorconfig-checker-config: .github/linters/.editorconfig-checker.json
-      markdownlint-config: .github/linters/.markdown-lint.yml
-      prettier-config: .prettierrc.json
-      prettier-ignore-path: .prettierignore
-      yamllint-config: .github/linters/.yamllint.yml
-      yamllint-targets: .github
+    uses: yii2-framework/actions/.github/workflows/quality.yml@4bd25373aa13fc03cc8407d4c2d6c125e51c5e37 # v2.0.10

@@ -169,23 +169,15 @@ CREATE INDEX idx_multiple_tree_tree_lft_rgt ON multiple_tree (tree, lft, rgt);
 
 ### Quick start
 
-Add the behavior to your ActiveRecord model. This example maps to the `tree` migration above.
+A store catalog kept in the `tree` table created above: one root, and every category nested below it.
 
 ```php
-<?php
-
-declare(strict_types=1);
-
+use yii\db\ActiveQuery;
 use yii\db\ActiveRecord;
 use yii2\extensions\nestedsets\NestedSetsBehavior;
+use yii2\extensions\nestedsets\NestedSetsQueryBehavior;
 
-/**
- * @property int $depth
- * @property int $id
- * @property int $lft
- * @property int $rgt
- */
-class Category extends ActiveRecord
+final class Category extends ActiveRecord
 {
     public static function tableName(): string
     {
@@ -197,164 +189,80 @@ class Category extends ActiveRecord
         return [
             'nestedSets' => [
                 'class' => NestedSetsBehavior::class,
-                // 'treeAttribute' => 'tree', // Enable for multiple trees
-                // 'leftAttribute' => 'lft',   // Default: 'lft'
-                // 'rightAttribute' => 'rgt',  // Default: 'rgt'
-                // 'depthAttribute' => 'depth', // Default: 'depth'
+                // One root per table. Set 'treeAttribute' => 'tree' to keep several independent trees in it.
             ],
         ];
     }
 
+    // delete() lifts the children of the removed node, so it refuses to run outside a transaction.
+    // The structural methods and deleteWithChildren() open their own.
     public function transactions(): array
     {
-        return [
-            self::SCENARIO_DEFAULT => self::OP_ALL,
-        ];
+        return [self::SCENARIO_DEFAULT => self::OP_ALL];
+    }
+
+    public static function find(): CategoryQuery
+    {
+        return new CategoryQuery(self::class);
+    }
+}
+
+final class CategoryQuery extends ActiveQuery
+{
+    // Adds roots() and leaves() to Category::find().
+    public function behaviors(): array
+    {
+        return ['nestedSetsQuery' => NestedSetsQueryBehavior::class];
     }
 }
 ```
 
-#### Creating and building trees
+Build the catalog, read it, and reorganize it:
 
 ```php
-<?php
+// Build the catalog shown above. Each call inserts the node and maintains lft, rgt and depth;
+// a plain save() on a new record throws instead of guessing a position.
+$electronics = new Category(['name' => 'Electronics']);
+$electronics->makeRoot();
 
-declare(strict_types=1);
-
-// Create root node
-$root = new Category(['name' => 'Electronics']);
-$root->makeRoot();
-
-// Add children
 $phones = new Category(['name' => 'Mobile Phones']);
-$phones->appendTo($root);
+$phones->appendTo($electronics);
 
 $computers = new Category(['name' => 'Computers']);
-$computers->appendTo($root);
+$computers->appendTo($electronics);
 
-// Add grandchildren
-$smartphone = new Category(['name' => 'Smartphones']);
-$smartphone->appendTo($phones);
+$smartphones = new Category(['name' => 'Smartphones']);
+$smartphones->appendTo($phones);
 
-$laptop = new Category(['name' => 'Laptops']);
-$laptop->appendTo($computers);
-```
+$iphone = new Category(['name' => 'iPhone']);
+$iphone->appendTo($smartphones);
 
-#### Querying the tree
+$laptops = new Category(['name' => 'Laptops']);
+$laptops->appendTo($computers);
 
-```php
-<?php
+// A write reloads the node and its target. Refresh any other instance loaded earlier before reading from it.
+$electronics->refresh();
 
-declare(strict_types=1);
+// One query each, no recursion.
+$catalog = $electronics->children()->all(); // the five descendants, in tree order
+$menu = $electronics->children(1)->all(); // Mobile Phones, Computers
+$breadcrumb = $iphone->parents()->all(); // Electronics, Mobile Phones, Smartphones
+$shelves = Category::find()->leaves()->all(); // iPhone, Laptops
 
-// Get all descendants of a node
-$children = $root->children()->all();
+// Reorganize: Smartphones moves under Computers, ahead of Laptops, and iPhone moves with it.
+$smartphones->prependTo($computers);
 
-// Get only direct children
-$directChildren = $root->children(1)->all();
+// Retire one level: Smartphones is removed and iPhone moves up under Computers.
+$smartphones->delete();
 
-// Get all ancestors of a node
-$parents = $smartphone->parents()->all();
-
-// Get all leaf nodes (nodes without children)
-$leaves = $root->leaves()->all();
-
-// Navigate siblings
-$nextSibling = $phones->next()->one();
-$prevSibling = $computers->prev()->one();
-```
-
-#### Moving nodes
-
-```php
-<?php
-
-declare(strict_types=1);
-
-// Move as last child
-$smartphone->appendTo($computers);
-
-// Move as first child
-$smartphone->prependTo($phones);
-
-// Move as next sibling
-$smartphone->insertAfter($laptop);
-
-// Move as previous sibling
-$smartphone->insertBefore($laptop);
-
-// For a model configured with treeAttribute, a node can become a separate root:
-// $smartphone->makeRoot();
-```
-
-#### Deleting nodes
-
-```php
-<?php
-
-declare(strict_types=1);
-
-// Delete node only (children become children of parent)
-$phones->delete();
-
-// Delete node with all descendants
+// Remove a whole branch: returns 3, for Computers, iPhone and Laptops.
 $computers->deleteWithChildren();
 ```
 
-#### Query builder integration
-
-Add query behavior for advanced tree queries.
-
-```php
-<?php
-
-declare(strict_types=1);
-
-use yii\db\ActiveQuery;
-use yii2\extensions\nestedsets\NestedSetsQueryBehavior;
-
-/**
- * @template T of Category
- *
- * @extends ActiveQuery<T>
- */
-class CategoryQuery extends ActiveQuery
-{
-    public function behaviors(): array
-    {
-        return [
-            'nestedSetsQuery' => NestedSetsQueryBehavior::class,
-        ];
-    }
-}
-
-```
-
-In your `Category` model:
-
-```php
-/**
- * @return CategoryQuery<static>
- */
-public static function find(): CategoryQuery
-{
-    return new CategoryQuery(static::class);
-}
-```
-
-Now you can use enhanced queries.
-
-```php
-<?php
-
-declare(strict_types=1);
-
-// Find all root nodes
-$roots = Category::find()->roots()->all();
-
-// Find all leaf nodes
-$leaves = Category::find()->leaves()->all();
-```
+Sibling navigation, `insertBefore()` and `insertAfter()`, and multiple trees are in the
+[Usage Examples](https://github.com/yii2-extensions/nested-sets-behavior/blob/main/docs/examples.md). The
+[Configuration Guide](https://github.com/yii2-extensions/nested-sets-behavior/blob/main/docs/configuration.md) details
+attribute mapping, transactions and writer locking.
 
 ## Documentation
 
@@ -423,11 +331,10 @@ The hosted documentation covers Yii 22.0. If it does not match the installed rev
 [![Join our Subreddit](https://img.shields.io/badge/-Join%20our%20Subreddit-FF4500.svg?style=for-the-badge&logo=reddit&logoColor=white&labelColor=000000)](https://www.reddit.com/r/Yii2/)
 [![Join on Telegram](https://img.shields.io/badge/-Join%20on%20Telegram-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white&labelColor=000000)](https://t.me/yii_framework_in_english)
 
+## Credits
+
+Original project: [`creocoder/yii2-nested-sets`](https://github.com/creocoder/yii2-nested-sets).
+
 ## License
 
 [![License](https://img.shields.io/badge/License-BSD--3--Clause-brightgreen.svg?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=555555)](LICENSE)
-
-## Fork
-
-This package is a fork of [https://github.com/creocoder/yii2-nested-sets](https://github.com/creocoder/yii2-nested-sets)
-with some corrections.
