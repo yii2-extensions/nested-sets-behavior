@@ -47,130 +47,6 @@ Apply coding standard fixes. Review the changes before keeping them.
 composer ecs
 ```
 
-## Dependency definition check
-
-Verify that runtime dependencies are correctly declared in `composer.json`.
-
-```bash
-composer check-dependencies
-```
-
-## Mutation testing (Infection)
-
-Run mutation testing.
-
-```bash
-composer mutation
-```
-
-Run mutation testing with PHPStan static analysis enabled.
-
-```bash
-composer mutation-static
-```
-
-Thresholds, thread count, timeout and memory options live in `infection.json5`. CI enforces the same thresholds.
-
-The mutation campaign runs the `sqlite` and `mutation` PHPUnit groups, selected by `testFrameworkExtraArgs` in
-`infection.json5`. The `mutation` group holds the native MySQL and PostgreSQL writer regressions, so both servers must
-be reachable. Infection runs four workers, and every worker needs its own disposable database. Set a DSN such as
-`NESTED_SETS_TEST_MYSQL_DSN='mysql:host=127.0.0.1;dbname=yiitest_{token}'` and pre-create `yiitest_initial` plus
-`yiitest_1` through `yiitest_4`. The fixture configuration expands `{token}` from Infection's `TEST_TOKEN`, using
-`initial` for the initial suite. Literal DSNs remain unchanged. The mutation workflow provisions this pool, and no tests
-are removed from the `sqlite,mutation` groups. The 120-second timeout accommodates the native database tests. Keep the
-thread count at four or provision one database per additional worker.
-
-Check the report for skipped mutants as well as survivors: a 100% score with skipped mutants does not verify the
-complete campaign.
-
-## Repository quality checks
-
-Make the CLI tools used by the shared quality workflow available on `PATH`: actionlint with its ShellCheck helper,
-codespell, EditorConfig Checker, markdownlint-cli2, Prettier and yamllint. Run all checks:
-
-```bash
-composer quality
-```
-
-Each tool also has its own script:
-
-```bash
-composer actionlint
-composer codespell
-composer editorconfig-checker
-composer markdownlint
-composer prettier
-composer yamllint
-```
-
-The linter configuration lives in `.github/linters`, and the Prettier configuration in `.prettierrc.json` and
-`.prettierignore`. CI uses the same files.
-
-## Static analysis (PHPStan)
-
-Run static analysis.
-
-```bash
-composer static
-```
-
-## Unit tests (PHPUnit)
-
-Run the SQLite test suite. It needs no database server.
-
-```bash
-composer tests
-```
-
-The external database suites are described in [Database testing](#database-testing).
-
-## Workflow security checks
-
-Make zizmor and Gitleaks available on `PATH`. Audit the current workflow files with the same pedantic persona used by
-the shared security workflow:
-
-```bash
-composer zizmor
-```
-
-Scan Git history for secrets with the repository's Gitleaks configuration:
-
-```bash
-composer gitleaks
-```
-
-Run both checks. Findings make the command fail; inspect them rather than disabling the checks.
-
-```bash
-composer security
-```
-
-Zizmor needs GitHub API access for its online audits. If the tool runs offline, report that limit separately. To request
-an offline audit explicitly:
-
-```bash
-composer zizmor -- --offline
-```
-
-Report hosted CI execution and its PHP/OS matrix separately from these local commands. Keep generated reports in ignored
-`internal/`.
-
-## Passing extra arguments
-
-Composer scripts support forwarding additional arguments using `--`.
-
-Run PHPUnit with code coverage report generation.
-
-```bash
-composer tests -- --coverage-html internal/coverage
-```
-
-Run PHPStan with a different memory limit.
-
-```bash
-composer static -- --memory-limit=512M
-```
-
 ## Database testing
 
 This package supports testing with multiple database systems to ensure compatibility across different environments.
@@ -296,13 +172,124 @@ composer exec phpunit -- --group=mssql
 composer tests
 ```
 
+## Dependency definition check
+
+Verify that runtime dependencies are correctly declared in `composer.json`.
+
+```bash
+composer check-dependencies
+```
+
 ## Documentation and skills
 
-Use the repository's `.prettierrc.json`, `.editorconfig`, and `.github/linters/.markdown-lint.yml` with locally
-available Prettier, EditorConfig Checker, and Markdownlint (`composer quality` runs them). Check relative links and
+Use the [shared quality checks](#repository-quality-checks) for guides and skill files. Check relative links and
 anchors, lint changed PHP examples, and exercise examples that make data or concurrency claims against disposable
 fixtures. Skill installation, client discovery, activation, and successful task behavior are separate checks; record
 only those actually performed. Keep private evaluation scripts, fixtures, and results under ignored `internal/`, outside
 public skills and archives.
+
+## Mutation testing (Infection)
+
+Run mutation testing.
+
+```bash
+composer mutation
+```
+
+Run mutation testing with PHPStan static analysis enabled.
+
+```bash
+composer mutation-static
+```
+
+Thresholds, thread count, timeout and memory options live in `infection.json5`. CI enforces the same thresholds.
+
+The mutation campaign runs the `sqlite` and `mutation` PHPUnit groups, selected by `testFrameworkExtraArgs` in
+`infection.json5`. The `mutation` group holds the native MySQL and PostgreSQL writer regressions, so both servers must
+be reachable. Infection runs four workers, and every worker needs its own disposable database. Set a DSN such as
+`NESTED_SETS_TEST_MYSQL_DSN='mysql:host=127.0.0.1;dbname=yiitest_{token}'` and pre-create `yiitest_initial` plus
+`yiitest_1` through `yiitest_4`. The fixture configuration expands `{token}` from Infection's `TEST_TOKEN`, using
+`initial` for the initial suite. Literal DSNs remain unchanged. The mutation workflow provisions this pool, and no tests
+are removed from the `sqlite,mutation` groups. The 120-second timeout accommodates the native database tests. Keep the
+thread count at four or provision one database per additional worker.
+
+Check the report for skipped mutants as well as survivors: a 100% score with skipped mutants does not verify the
+complete campaign.
+
+## Repository quality checks
+
+CI runs actionlint, codespell, EditorConfig Checker, markdownlint-cli2, Prettier and yamllint through the shared
+[yii2-framework/actions](https://github.com/yii2-framework/actions) quality workflow, at the version pinned in
+`.github/workflows/quality.yml`. Each tool uses the default configuration stored beside its action in that repository.
+
+`.editorconfig` covers charset, line endings, indentation and trailing whitespace only. Prettier takes the remaining
+rules from the shared
+[`actions/prettier/quality.json`](https://github.com/yii2-framework/actions/blob/main/actions/prettier/quality.json):
+Markdown wraps prose at 120 columns (`proseWrap: always`), and `CHANGELOG.md` keeps its line breaks. To check formatting
+before pushing, pass a copy of that file to Prettier.
+
+```bash
+prettier --check --config /path/to/quality.json '**/*.md' '**/*.{yml,yaml}'
+```
+
+Make actionlint and ShellCheck available on `PATH` to lint workflows locally.
+
+```bash
+composer actionlint
+```
+
+## Static analysis (PHPStan)
+
+Run static analysis.
+
+```bash
+composer static
+```
+
+## Unit tests (PHPUnit)
+
+Run the SQLite test suite. It needs no database server.
+
+```bash
+composer tests
+```
+
+The external database suites are described in [Database testing](#database-testing).
+
+## Workflow security checks
+
+CI runs zizmor and Gitleaks through the shared security workflow. Gitleaks uses its default rules. The Gitleaks scan
+requires `GITLEAKS_LICENSE` in the workflow.
+
+Make zizmor available on `PATH` to audit the workflows locally with the same pedantic persona.
+
+```bash
+composer zizmor
+```
+
+Zizmor needs GitHub API access for its online audits. Use the offline flag to run without API access.
+
+```bash
+composer zizmor -- --offline
+```
+
+Report hosted CI execution and its PHP/OS matrix separately from these local commands. Keep generated reports in ignored
+`internal/`.
+
+## Passing extra arguments
+
+Composer scripts support forwarding additional arguments using `--`.
+
+Run PHPUnit with code coverage report generation.
+
+```bash
+composer tests -- --coverage-html internal/coverage
+```
+
+Run PHPStan with a different memory limit.
+
+```bash
+composer static -- --memory-limit=512M
+```
 
 [Back to documentation](../README.md#documentation)

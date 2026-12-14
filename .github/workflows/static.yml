@@ -18,6 +18,12 @@ permissions:
 
 jobs:
   phpstan:
-    uses: yii2-framework/actions/.github/workflows/phpstan.yml@e3e99bd1c54fb350911bf446690e6146acf7660d # v2.0.6
+    strategy:
+      fail-fast: false
+      matrix:
+        yii: ["~2.0.55", "22.0.x-dev"]
+    uses: yii2-framework/actions/.github/workflows/phpstan.yml@4bd25373aa13fc03cc8407d4c2d6c125e51c5e37 # v2.0.10
     with:
+      composer-command: update --with yiisoft/yii2:${{ matrix.yii }}
+      concurrency-group: phpstan-${{ matrix.yii }}-${{ github.workflow }}-${{ github.ref }}
       ignore-platform-reqs-php-version: "[8.6]"

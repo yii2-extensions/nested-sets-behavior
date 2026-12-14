@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - docs: align `README.md` with the standard, add Security section and Scorecard, restore skill discovery links, and add skill prompts and contracts.
 - ci: update shared workflows to `v2.0.6` and add PHP `8.6` to supported test matrices.
+- ci: use shared quality and security defaults and remove redundant local linter configuration and Composer scripts.
 
 ## 0.2.0 October 24, 2026
 

@@ -18,7 +18,11 @@ permissions:
 
 jobs:
   mutation:
-    uses: yii2-framework/actions/.github/workflows/infection.yml@e3e99bd1c54fb350911bf446690e6146acf7660d # v2.0.6
+    strategy:
+      fail-fast: false
+      matrix:
+        yii: ["~2.0.55", "22.0.x-dev"]
+    uses: yii2-framework/actions/.github/workflows/infection.yml@4bd25373aa13fc03cc8407d4c2d6c125e51c5e37 # v2.0.10
     with:
       before-hook: |
         docker run -d \
@@ -59,6 +63,8 @@ jobs:
         echo 'NESTED_SETS_TEST_MYSQL_DSN=mysql:host=127.0.0.1;port=3306;dbname=yiitest_{token};charset=utf8mb4' >> "$GITHUB_ENV"
         echo 'NESTED_SETS_TEST_PGSQL_DSN=pgsql:host=127.0.0.1;port=5432;dbname=yiitest_{token}' >> "$GITHUB_ENV"
       command-options: --threads=4
+      composer-command: update --with yiisoft/yii2:${{ matrix.yii }}
+      concurrency-group: mutation-${{ matrix.yii }}-${{ github.workflow }}-${{ github.ref }}
       extensions: pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, sodium
       php-ini-values: date.timezone='UTC', memory_limit=-1
       php-version: "[8.3]"
